@@ -29,6 +29,7 @@ pkgs.mkShell {
       echo "正在复制 Android SDK 到可写目录..."
       rm -rf "$SDK_DST"
       cp -r "$SDK_SRC" "$SDK_DST"
+      chmod -R u+w "$SDK_DST"
       echo "完成"
     fi
 
