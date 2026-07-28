@@ -2,9 +2,9 @@
 let
   androidComposition = pkgs.androidenv.composeAndroidPackages {
     toolsVersion = "26.1.1";
-    platformToolsVersion = "34.0.4";
-    buildToolsVersions = [ "34.0.0" ];
-    platformVersions = [ "34" ];
+    platformToolsVersion = "35.0.2";
+    buildToolsVersions = [ "35.0.0" ];
+    platformVersions = [ "35" ];
     includeEmulator = false;
     includeSystemImages = false;
   };
