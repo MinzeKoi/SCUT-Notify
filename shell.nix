@@ -17,12 +17,24 @@ pkgs.mkShell {
     androidSdk
   ];
 
-  ANDROID_HOME = "${androidSdk}/libexec/android-sdk";
-  ANDROID_SDK_ROOT = "${androidSdk}/libexec/android-sdk";
   FLUTTER_ROOT = "${pkgs.flutter}";
   JAVA_HOME = "${pkgs.jdk17}";
 
   shellHook = ''
+    # 将 SDK 复制到可写目录（首次慢，之后复用）
+    SDK_SRC="${androidSdk}/libexec/android-sdk"
+    SDK_DST="/tmp/android-sdk-$(whoami)"
+
+    if [ ! -d "$SDK_DST/platforms" ]; then
+      echo "正在复制 Android SDK 到可写目录..."
+      rm -rf "$SDK_DST"
+      cp -r "$SDK_SRC" "$SDK_DST"
+      echo "完成"
+    fi
+
+    export ANDROID_HOME="$SDK_DST"
+    export ANDROID_SDK_ROOT="$SDK_DST"
+
     echo "=== Flutter 开发环境已激活 ==="
     flutter --version
     echo "ANDROID_HOME=$ANDROID_HOME"
