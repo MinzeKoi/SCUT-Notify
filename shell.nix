@@ -15,6 +15,8 @@ pkgs.mkShell {
     flutter
     jdk17
     androidSdk
+    steam-run
+    patchelf
   ];
 
   FLUTTER_ROOT = "${pkgs.flutter}";
@@ -37,6 +39,16 @@ pkgs.mkShell {
       printf "Pkg.Desc = Android NDK\nPkg.Revision = 27.0.12077973\n" > "$SDK_DST/ndk/27.0.12077973/source.properties"
 
       echo "完成"
+    fi
+
+    # 修复 Gradle 缓存中 AAPT2 的链接器（NixOS 兼容）
+    if command -v patchelf &>/dev/null; then
+      NIX_LD=$(cat "$NIX_CC/nix-support/dynamic-linker" 2>/dev/null || echo "")
+      if [ -n "$NIX_LD" ]; then
+        find ~/.gradle/caches -name "aapt2" -type f -executable 2>/dev/null | while read f; do
+          patchelf --set-interpreter "$NIX_LD" "$f" 2>/dev/null || true
+        done
+      fi
     fi
 
     export ANDROID_HOME="$SDK_DST"
