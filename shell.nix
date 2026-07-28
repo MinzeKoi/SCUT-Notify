@@ -18,7 +18,7 @@ pkgs.mkShell {
     patchelf
     cmake
     ninja
-    curl
+    llvm
   ];
 
   JAVA_HOME = "${pkgs.jdk17}";
@@ -40,8 +40,9 @@ pkgs.mkShell {
       mkdir -p "$NDK_BIN"
       ln -sf "$(which cmake)" "$NDK_BIN/cmake"
       ln -sf "$(which ninja)" "$NDK_BIN/ninja" 2>/dev/null || true
-      for tool in clang clang++ ld.lld llvm-ar llvm-strip; do
-        touch "$NDK_BIN/$tool" && chmod +x "$NDK_BIN/$tool"
+      for tool in clang clang++ ld.lld llvm-ar llvm-strip llvm-objcopy; do
+        rm -f "$NDK_BIN/$tool"
+        ln -sf "$(which "$tool" 2>/dev/null || echo "/usr/bin/$tool")" "$NDK_BIN/$tool"
       done
       echo "Android SDK 就绪"
     fi
