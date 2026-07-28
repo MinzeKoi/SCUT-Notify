@@ -63,7 +63,7 @@ class NotificationService {
       autoCancel: true,
     );
 
-    final details = NotificationDetails(android: androidDetails);
+    const details = NotificationDetails(android: androidDetails);
 
     final id = _notificationId++;
     await _plugin.show(id, title, body, details, payload: payload);
