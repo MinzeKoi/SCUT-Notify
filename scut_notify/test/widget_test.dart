@@ -13,7 +13,7 @@ void main() {
 
   testWidgets('App 应显示标题华工通知', (WidgetTester tester) async {
     await tester.pumpWidget(const ProviderScope(child: MyApp()));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(find.text('华工通知'), findsOneWidget);
   });
