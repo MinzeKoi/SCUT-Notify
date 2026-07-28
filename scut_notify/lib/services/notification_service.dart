@@ -42,10 +42,14 @@ class NotificationService {
       importance: Importance.high,
     );
 
-    await _plugin
+    final androidPlugin = _plugin
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(androidChannel);
+            AndroidFlutterLocalNotificationsPlugin>();
+
+    await androidPlugin?.createNotificationChannel(androidChannel);
+
+    // Android 13+ 必须请求通知权限
+    await androidPlugin?.requestNotificationsPermission();
   }
 
   /// 推送一条通知

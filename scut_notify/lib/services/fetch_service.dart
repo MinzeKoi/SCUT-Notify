@@ -33,9 +33,8 @@ class FetchService {
   }
 
   /// 解析 API 返回的 JSON
-  /// 预期格式：
-  /// { "data": [ { "id": "...", "title": "...", "url": "...", "releaseTime": "..." } ] }
-  /// 或直接返回数组：[ { ... } ]
+  /// 本科院实际格式：
+  /// { "data": [ { "name": "标题", "link": "https://..", "bannerUrl": "https://.." } ] }
   List<NewsItem> _parseResponse(String body) {
     try {
       final decoded = json.decode(body);
@@ -66,12 +65,16 @@ class FetchService {
 
       return dataList.map((item) {
         final map = item as Map<String, dynamic>;
-        final id = _extractId(map);
-        final title = (map['title'] ?? '').toString();
+        // 标题：本科院 API 用 name，其他来源可能用 title
+        final title = (map['name'] ?? map['title'] ?? '').toString();
         final link = _extractLink(map);
+        // 唯一标识：优先用 URL 的 hash（本科院 API 没有独立 id 字段）
+        final id = _extractId(map, link);
+        // 日期：本科院 API 没有日期字段
         final date = (map['releaseTime'] ??
                 map['date'] ??
                 map['createTime'] ??
+                map['publishDate'] ??
                 '')
             .toString();
 
@@ -93,13 +96,18 @@ class FetchService {
   }
 
   /// 从 API 返回的 item 中提取唯一 ID
-  String _extractId(Map<String, dynamic> map) {
-    return (map['id'] ??
+  /// 优先用 id/articleId/noticeId/newsId 字段
+  /// 都没有时用 link 的 hashCode 作为标识
+  String _extractId(Map<String, dynamic> map, String link) {
+    final explicitId = (map['id'] ??
             map['articleId'] ??
             map['noticeId'] ??
             map['newsId'] ??
             '')
         .toString();
+    if (explicitId.isNotEmpty) return explicitId;
+    // 本科院 API 没有独立 id，用 link 的 hash 作为唯一标识
+    return link.isNotEmpty ? link.hashCode.toString() : '';
   }
 
   /// 从 API 返回的 item 中提取链接 URL
