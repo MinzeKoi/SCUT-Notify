@@ -70,12 +70,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         children: [
           const _SectionHeader(title: '定时检查'),
-          ..._intervalOptions.map((option) => RadioListTile<int>(
-                title: Text(option.label),
-                value: option.minutes,
-                groupValue: _checkIntervalMinutes,
-                onChanged: (v) => _setInterval(v ?? 240),
-              )),
+          RadioGroup<int>(
+            groupValue: _checkIntervalMinutes,
+            onChanged: (v) => _setInterval(v),
+            child: Column(
+              children: _intervalOptions
+                  .map((option) => RadioListTile<int>(
+                        title: Text(option.label),
+                        value: option.minutes,
+                      ))
+                  .toList(),
+            ),
+          ),
 
           const Divider(),
 

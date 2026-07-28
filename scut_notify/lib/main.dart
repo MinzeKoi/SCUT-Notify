@@ -74,7 +74,7 @@ Future<void> main() async {
     _taskName,
     _taskName,
     frequency: Duration(minutes: intervalMinutes),
-    constraints: const Constraints(
+    constraints: Constraints(
       networkType: NetworkType.connected,
     ),
     existingWorkPolicy: ExistingWorkPolicy.keep,
