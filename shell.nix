@@ -78,6 +78,16 @@ pkgs.mkShell {
       mkdir -p "$FLUTTER_DST"
       tar xf /tmp/flutter.tar.xz -C "$FLUTTER_DST" --strip-components=1
       rm /tmp/flutter.tar.xz
+
+      # patchelf 修复官方 Flutter SDK 中的 FHS 二进制
+      NIX_LD=$(cat "$NIX_CC/nix-support/dynamic-linker" 2>/dev/null || echo "")
+      if [ -n "$NIX_LD" ]; then
+        echo "正在修复 Flutter SDK 二进制文件的动态链接器..."
+        find "$FLUTTER_DST/bin/cache" -type f -executable 2>/dev/null | while read f; do
+          file "$f" 2>/dev/null | grep -q "ELF" && patchelf --set-interpreter "$NIX_LD" "$f" 2>/dev/null || true
+        done
+      fi
+
       echo "Flutter SDK 就绪"
     fi
     export FLUTTER_ROOT="$FLUTTER_DST"
