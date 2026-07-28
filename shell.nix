@@ -69,7 +69,8 @@ pkgs.mkShell {
       echo "正在下载官方 Flutter SDK $FLUTTER_VER..."
       rm -rf "$FLUTTER_DST"
       FLUTTER_URL="https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_$FLUTTER_VER-stable.tar.xz"
-      curl -L --retry 10 --retry-delay 15 --max-time 1800 "$FLUTTER_URL" -o /tmp/flutter.tar.xz || {
+      # 大文件下载绕过代理（代理会导致 SSL 中断）
+      (unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY; curl -L --retry 10 --retry-delay 15 --max-time 3600 "$FLUTTER_URL" -o /tmp/flutter.tar.xz) || {
         echo "下载失败，请检查网络后重试"
         rm -f /tmp/flutter.tar.xz
         exit 1
