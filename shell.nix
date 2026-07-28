@@ -12,13 +12,16 @@ let
 in
 pkgs.mkShell {
   buildInputs = with pkgs; [
-    flutter
     jdk17
     androidSdk
     patchelf
     cmake
     ninja
     llvm
+    curl
+    xz
+    git
+    which
   ];
 
   JAVA_HOME = "${pkgs.jdk17}";
@@ -49,24 +52,21 @@ pkgs.mkShell {
     export ANDROID_HOME="$SDK_DST"
     export ANDROID_SDK_ROOT="$SDK_DST"
 
-    # ── Flutter SDK（复制到可写位置以下载 arm64 引擎）──
-    FLUTTER_SRC="${pkgs.flutter}"
-    FLUTTER_DST="$HOME/.cache/flutter-nix"
+    # ── 官方 Flutter SDK（Nix 包缺少 Android libflutter.so）──
+    FLUTTER_VER="3.44.8"
+    FLUTTER_DST="$HOME/.cache/flutter-official"
 
     if [ ! -d "$FLUTTER_DST/bin" ]; then
-      echo "正在复制 Flutter SDK..."
-      cp -r "$FLUTTER_SRC" "$FLUTTER_DST"
-      chmod -R u+w "$FLUTTER_DST"
+      echo "正在下载官方 Flutter SDK ${FLUTTER_VER}..."
+      FLUTTER_URL="https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VER}-stable.tar.xz"
+      curl -L "$FLUTTER_URL" -o /tmp/flutter.tar.xz
+      mkdir -p "$FLUTTER_DST"
+      tar xf /tmp/flutter.tar.xz -C "$FLUTTER_DST" --strip-components=1
+      rm /tmp/flutter.tar.xz
+      echo "Flutter SDK 就绪"
     fi
     export FLUTTER_ROOT="$FLUTTER_DST"
     export PATH="$FLUTTER_DST/bin:$PATH"
-
-    # 检查并下载 Android arm64 引擎（Nix 包默认不含真机架构）
-    ENGINE_DIR="$FLUTTER_DST/bin/cache/artifacts/engine/android-arm64-release"
-    if [ ! -d "$ENGINE_DIR" ]; then
-      echo "正在下载 Android arm64 引擎文件..."
-      flutter precache --android 2>&1 | tail -3
-    fi
 
     # ── 修复 AAPT2 ──
     if command -v patchelf &>/dev/null; then
