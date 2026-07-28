@@ -30,6 +30,12 @@ pkgs.mkShell {
       rm -rf "$SDK_DST"
       cp -r "$SDK_SRC" "$SDK_DST"
       chmod -R u+w "$SDK_DST"
+
+      # 删除损坏的 NDK zip 并创建占位目录，骗过 Gradle 的 NDK 安装
+      rm -f "$SDK_DST"/.temp/*.zip 2>/dev/null
+      mkdir -p "$SDK_DST/ndk/27.0.12077973"
+      touch "$SDK_DST/ndk/27.0.12077973/source.properties"
+
       echo "完成"
     fi
 
