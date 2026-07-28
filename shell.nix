@@ -62,9 +62,15 @@ pkgs.mkShell {
     if [ ! -d "$FLUTTER_DST/bin" ]; then
       echo "正在下载官方 Flutter SDK $FLUTTER_VER..."
       FLUTTER_URL="https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_$FLUTTER_VER-stable.tar.xz"
-      curl -L "$FLUTTER_URL" -o /tmp/flutter.tar.xz
+      curl -L --retry 5 --retry-delay 10 "$FLUTTER_URL" -o /tmp/flutter.tar.xz
       mkdir -p "$FLUTTER_DST"
-      tar xf /tmp/flutter.tar.xz -C "$FLUTTER_DST" --strip-components=1
+      tar xf /tmp/flutter.tar.xz -C "$FLUTTER_DST" --strip-components=1 || {
+        echo "解压失败，重试下载..."
+        curl -L --retry 5 --retry-delay 10 "$FLUTTER_URL" -o /tmp/flutter.tar.xz
+        rm -rf "$FLUTTER_DST"
+        mkdir -p "$FLUTTER_DST"
+        tar xf /tmp/flutter.tar.xz -C "$FLUTTER_DST" --strip-components=1
+      }
       rm /tmp/flutter.tar.xz
       echo "Flutter SDK 就绪"
     fi
