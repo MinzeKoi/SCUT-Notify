@@ -72,7 +72,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const _SectionHeader(title: '定时检查'),
           RadioGroup<int>(
             groupValue: _checkIntervalMinutes,
-            onChanged: (int v) => _setInterval(v),
+            onChanged: (v) => _setInterval(v ?? _checkIntervalMinutes),
             child: Column(
               children: _intervalOptions
                   .map((option) => RadioListTile<int>(
