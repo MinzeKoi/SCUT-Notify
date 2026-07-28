@@ -26,6 +26,9 @@ pkgs.mkShell {
 
   JAVA_HOME = "${pkgs.jdk17}";
 
+  # 传递版本号给 shellHook
+  FLUTTER_VER = "3.44.8";
+
   shellHook = ''
     # ── Android SDK ──
     SDK_SRC="${androidSdk}/libexec/android-sdk"
@@ -57,8 +60,8 @@ pkgs.mkShell {
     FLUTTER_DST="$HOME/.cache/flutter-official"
 
     if [ ! -d "$FLUTTER_DST/bin" ]; then
-      echo "正在下载官方 Flutter SDK ${FLUTTER_VER}..."
-      FLUTTER_URL="https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VER}-stable.tar.xz"
+      echo "正在下载官方 Flutter SDK $FLUTTER_VER..."
+      FLUTTER_URL="https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_$FLUTTER_VER-stable.tar.xz"
       curl -L "$FLUTTER_URL" -o /tmp/flutter.tar.xz
       mkdir -p "$FLUTTER_DST"
       tar xf /tmp/flutter.tar.xz -C "$FLUTTER_DST" --strip-components=1
