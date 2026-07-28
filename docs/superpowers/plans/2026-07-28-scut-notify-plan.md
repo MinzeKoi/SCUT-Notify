@@ -2,11 +2,11 @@
 
 > **面向 AI 代理的工作者：** 必需子技能：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans 逐任务实现此计划。步骤使用复选框（`- [ ]`）语法来跟踪进度。
 
-**目标：** 构建一个 Flutter 安卓应用，从华南理工大学本科生院 API 爬取新闻通知，支持本地存储、系统通知推送、手动刷新和后台定时检查。
+**目标：** 构建一个 Flutter 安卓应用，从华南理工大学本科生院 API 爬取新闻通知，支持本地存储、系统通知推送和手动刷新。
 
-**架构：** 三层架构 — UI 层（screens/widgets）→ 状态管理层（Riverpod）→ 服务层（FetchService / DatabaseService / NotificationService）。使用 sqflite 本地存储，workmanager 后台定时，flutter_local_notifications 推送通知。
+**架构：** 三层架构 — UI 层（screens/widgets）→ 状态管理层（Riverpod）→ 服务层（FetchService / DatabaseService / NotificationService）。使用 sqflite 本地存储，flutter_local_notifications 推送通知。
 
-**技术栈：** Flutter/Dart, sqflite, Riverpod, workmanager, flutter_local_notifications, url_launcher, http
+**技术栈：** Flutter 3.44.8/Dart, sqflite, Riverpod, flutter_local_notifications, url_launcher, http
 
 ---
 
