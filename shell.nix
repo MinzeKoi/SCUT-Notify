@@ -4,7 +4,7 @@ let
     toolsVersion = "26.1.1";
     platformToolsVersion = "35.0.2";
     buildToolsVersions = [ "35.0.0" ];
-    platformVersions = [ "36" ];
+    platformVersions = [ "34" "36" ];
     includeEmulator = false;
     includeSystemImages = false;
   };
