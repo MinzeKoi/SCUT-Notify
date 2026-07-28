@@ -17,6 +17,7 @@ pkgs.mkShell {
     androidSdk
     patchelf
     cmake
+    ninja
   ];
 
   FLUTTER_ROOT = "${pkgs.flutter}";
@@ -37,6 +38,15 @@ pkgs.mkShell {
       rm -f "$SDK_DST"/.temp/*.zip 2>/dev/null
       mkdir -p "$SDK_DST/ndk/27.0.12077973"
       printf "Pkg.Desc = Android NDK\nPkg.Revision = 27.0.12077973\n" > "$SDK_DST/ndk/27.0.12077973/source.properties"
+
+      # 创建假的 NDK toolchain/cmake 占位，链接到系统 cmake
+      NDK_BIN="$SDK_DST/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin"
+      mkdir -p "$NDK_BIN"
+      ln -sf "$(which cmake)" "$NDK_BIN/cmake"
+      ln -sf "$(which ninja)" "$NDK_BIN/ninja" 2>/dev/null || true
+      for tool in clang clang++ ld.lld llvm-ar llvm-strip; do
+        touch "$NDK_BIN/$tool" && chmod +x "$NDK_BIN/$tool"
+      done
 
       echo "完成"
     fi
