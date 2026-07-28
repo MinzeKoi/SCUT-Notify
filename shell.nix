@@ -30,6 +30,12 @@ pkgs.mkShell {
   FLUTTER_VER = "3.44.8";
 
   shellHook = ''
+    # ── 代理配置 ──
+    export http_proxy="http://127.0.0.1:7890"
+    export https_proxy="http://127.0.0.1:7890"
+    export HTTP_PROXY="http://127.0.0.1:7890"
+    export HTTPS_PROXY="http://127.0.0.1:7890"
+
     # ── Android SDK ──
     SDK_SRC="${androidSdk}/libexec/android-sdk"
     SDK_DST="$HOME/.cache/android-sdk-nix"
