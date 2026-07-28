@@ -16,6 +16,7 @@ pkgs.mkShell {
     jdk17
     androidSdk
     patchelf
+    cmake
   ];
 
   FLUTTER_ROOT = "${pkgs.flutter}";
