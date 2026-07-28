@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 设置页面
+/// 管理定时检查频率和通知开关
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  /// 检查间隔（分钟），默认 240 分钟 = 4 小时
+  int _checkIntervalMinutes = 240;
+  bool _notificationsEnabled = true;
+  bool _loading = true;
+
+  /// 可选的检查间隔
+  static const List<({String label, int minutes})> _intervalOptions = [
+    (label: '每 15 分钟', minutes: 15),
+    (label: '每 1 小时', minutes: 60),
+    (label: '每 4 小时', minutes: 240),
+    (label: '每 6 小时', minutes: 360),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _checkIntervalMinutes = prefs.getInt('check_interval_minutes') ?? 240;
+      _notificationsEnabled = prefs.getBool('notifications_enabled') ?? true;
+      _loading = false;
+    });
+  }
+
+  Future<void> _setInterval(int minutes) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('check_interval_minutes', minutes);
+    setState(() {
+      _checkIntervalMinutes = minutes;
+    });
+  }
+
+  Future<void> _setNotifications(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('notifications_enabled', enabled);
+    setState(() {
+      _notificationsEnabled = enabled;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('设置'),
+      ),
+      body: ListView(
+        children: [
+          const _SectionHeader(title: '定时检查'),
+          ..._intervalOptions.map((option) => RadioListTile<int>(
+                title: Text(option.label),
+                value: option.minutes,
+                groupValue: _checkIntervalMinutes,
+                onChanged: (v) => _setInterval(v ?? 240),
+              )),
+
+          const Divider(),
+
+          // 通知开关
+          SwitchListTile(
+            title: const Text('推送通知'),
+            subtitle: const Text('检测到新通知时在通知栏弹出提醒'),
+            value: _notificationsEnabled,
+            onChanged: _setNotifications,
+          ),
+
+          const Divider(),
+
+          // 关于
+          const _SectionHeader(title: '关于'),
+          const ListTile(
+            title: Text('SCUT-Notify'),
+            subtitle: Text('华南理工大学新闻通知推送工具'),
+            trailing:
+                Text('v1.0.0', style: TextStyle(color: Colors.grey)),
+          ),
+          const ListTile(
+            title: Text('数据来源'),
+            subtitle: Text('华南理工大学本科生院'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  const _SectionHeader({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.bold,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}
