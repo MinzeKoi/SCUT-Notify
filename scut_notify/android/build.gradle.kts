@@ -23,9 +23,9 @@ subprojects {
 
 // 禁用 CMake 原生编译（项目不需要 NDK）
 subprojects {
-    tasks.configureEach { task ->
-        if (task.name.contains("configureCMake") || task.name.contains("externalNativeBuild")) {
-            task.enabled = false
+    tasks.configureEach {
+        if (name.contains("configureCMake") || name.contains("externalNativeBuild")) {
+            enabled = false
         }
     }
 }
