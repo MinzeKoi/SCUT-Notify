@@ -34,7 +34,7 @@ pkgs.mkShell {
       # 删除损坏的 NDK zip 并创建占位目录，骗过 Gradle 的 NDK 安装
       rm -f "$SDK_DST"/.temp/*.zip 2>/dev/null
       mkdir -p "$SDK_DST/ndk/27.0.12077973"
-      touch "$SDK_DST/ndk/27.0.12077973/source.properties"
+      printf "Pkg.Desc = Android NDK\nPkg.Revision = 27.0.12077973\n" > "$SDK_DST/ndk/27.0.12077973/source.properties"
 
       echo "完成"
     fi
