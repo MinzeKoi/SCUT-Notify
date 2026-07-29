@@ -120,6 +120,19 @@ class DatabaseService {
     );
   }
 
+  /// 批量标记多条新闻为已读
+  Future<int> markMultipleAsRead(List<String> ids) async {
+    if (ids.isEmpty) return 0;
+    final db = await database;
+    final placeholders = ids.map((_) => '?').join(',');
+    return db.update(
+      'news',
+      {'is_read': 1},
+      where: 'is_read = 0 AND id IN ($placeholders)',
+      whereArgs: ids,
+    );
+  }
+
   /// 获取数据库中最新一条新闻的创建时间（用于估算上次检查时间）
   Future<String?> getLatestCreatedAt() async {
     final db = await database;

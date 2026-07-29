@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'package:gbk_codec/gbk_codec.dart';
 import 'package:html/parser.dart' show parse;
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/news_item.dart';
 
 /// 华南理工大学本科生院 API 爬取服务
@@ -155,38 +157,59 @@ class FetchService {
   /// 每个栏目爬取的页数
   static const int _epPages = 2;
 
-  /// 获取所有来源的通知（本科生院 + 电力学院）
+  /// 获取所有来源的通知（本科生院 + 电力学院开启的栏目）
   Future<List<NewsItem>> fetchAll() async {
-    final jwItems = await fetchNews();
-    final epItems = await _fetchEpNews();
-    return [...jwItems, ...epItems];
-  }
-
-  /// 爬取电力学院所有栏目的通知
-  Future<List<NewsItem>> _fetchEpNews() async {
+    final prefs = await SharedPreferences.getInstance();
     final allItems = <NewsItem>[];
+
+    // 本科生院
+    if (_isSourceEnabled(prefs, 'jw')) {
+      final jwItems = await fetchNews();
+      allItems.addAll(jwItems);
+    }
+
+    // 电力学院（只拉取开启的栏目）
     for (final col in _epColumns) {
-      for (int page = 1; page <= _epPages; page++) {
-        final url = '${col.url}${page > 1 ? '?page=$page' : ''}';
+      if (_isSourceEnabled(prefs, col.source)) {
         try {
-          final html = await _fetchEpPage(url);
-          final items = _parseEpPage(html, col.source);
+          final items = await _fetchEpColumn(col);
           allItems.addAll(items);
         } catch (e) {
-          print('[FetchService] 电力学院 $col.source 第$page页 失败: $e');
+          print('[FetchService] 电力学院 $col.source 失败: $e');
         }
       }
+    }
+
+    return allItems;
+  }
+
+  /// 检查某个来源是否启用（默认启用）
+  bool _isSourceEnabled(SharedPreferences prefs, String source) {
+    return prefs.getBool('source_${source}_enabled') ?? true;
+  }
+
+  /// 爬取电力学院单个栏目
+  Future<List<NewsItem>> _fetchEpColumn(
+    ({String source, String url}) col,
+  ) async {
+    final allItems = <NewsItem>[];
+    for (int page = 1; page <= _epPages; page++) {
+      final url = '${col.url}${page > 1 ? '?page=$page' : ''}';
+      final html = await _fetchEpPage(url);
+      final items = _parseEpPage(html, col.source);
+      allItems.addAll(items);
     }
     return allItems;
   }
 
-  /// 获取单个 HTML 页面
+  /// 获取单个 HTML 页面（GBK 编码）
   Future<String> _fetchEpPage(String url) async {
     final response = await http.get(Uri.parse(url)).timeout(_timeout);
     if (response.statusCode != 200) {
       throw Exception('HTTP ${response.statusCode}');
     }
-    return response.body;
+    // 电力学院页面使用 GBK 编码，需要手动解码
+    return gbk_bytes.decode(response.bodyBytes);
   }
 
   /// 解析电力学院列表页 HTML

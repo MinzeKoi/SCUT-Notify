@@ -105,6 +105,22 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
     await _loadFromDatabase();
   }
 
+  /// 批量标记当前筛选来源的未读为已读
+  /// [source] 为 null 时标记所有来源
+  Future<int> markAllAsRead({String? source}) async {
+    final currentList = state.valueOrNull ?? [];
+    final toMark = currentList
+        .where((item) =>
+            item.isRead == 0 &&
+            (source == null || item.source == source))
+        .map((e) => e.id)
+        .toList();
+    if (toMark.isEmpty) return 0;
+    final count = await _dbService.markMultipleAsRead(toMark);
+    await _loadFromDatabase();
+    return count;
+  }
+
   /// 打开新闻链接（外部浏览器）
   Future<void> openLink(String link) async {
     final uri = Uri.parse(link);

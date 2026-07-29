@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../constants.dart';
 
 /// 设置页面
 /// 管理定时检查频率和通知开关
@@ -15,6 +16,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   int _checkIntervalMinutes = 60;
   bool _notificationsEnabled = true;
   bool _loading = true;
+
+  /// 来源开关状态
+  final Map<String, bool> _sourceEnabled = {};
 
   /// 可选的检查间隔
   static const List<({String label, int minutes})> _intervalOptions = [
@@ -35,6 +39,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _checkIntervalMinutes = prefs.getInt('check_interval_minutes') ?? 60;
       _notificationsEnabled = prefs.getBool('notifications_enabled') ?? true;
+      for (final s in sourceKeys) {
+        _sourceEnabled[s] = prefs.getBool('source_${s}_enabled') ?? true;
+      }
       _loading = false;
     });
   }
@@ -52,6 +59,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await prefs.setBool('notifications_enabled', enabled);
     setState(() {
       _notificationsEnabled = enabled;
+    });
+  }
+
+  Future<void> _setSourceEnabled(String source, bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('source_${source}_enabled', enabled);
+    setState(() {
+      _sourceEnabled[source] = enabled;
     });
   }
 
@@ -89,6 +104,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
+
+          const Divider(),
+
+          // 通知来源开关
+          const _SectionHeader(title: '通知来源'),
+          ...sourceKeys.map((s) => SwitchListTile(
+                title: Text(sourceLabels[s] ?? s),
+                subtitle: Text('接收此来源的通知并显示在列表中'),
+                value: _sourceEnabled[s] ?? true,
+                onChanged: (v) => _setSourceEnabled(s, v),
+              )),
 
           const Divider(),
 

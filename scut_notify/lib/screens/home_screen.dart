@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../constants.dart';
 import '../providers/news_provider.dart';
 import '../widgets/news_list_item.dart';
 
@@ -13,24 +15,36 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   String _lastCheckTime = '';
+  List<String> _enabledSources = sourceKeys;
+  int _currentTabIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _loadLastCheckTime();
+    _loadEnabledSources();
+  }
+
+  Future<void> _loadEnabledSources() async {
+    final prefs = await SharedPreferences.getInstance();
+    final enabled = sourceKeys
+        .where((s) => prefs.getBool('source_${s}_enabled') ?? true)
+        .toList();
+    if (mounted) {
+      setState(() => _enabledSources = enabled);
+    }
   }
 
   Future<void> _loadLastCheckTime() async {
     final notifier = ref.read(newsProvider.notifier);
     final time = await notifier.getLastCheckTime();
     if (mounted) {
-      setState(() {
-        _lastCheckTime = time;
-      });
+      setState(() => _lastCheckTime = time);
     }
   }
 
   Future<void> _onRefresh() async {
+    await _loadEnabledSources();
     final notifier = ref.read(newsProvider.notifier);
     await notifier.refresh();
     await _loadLastCheckTime();
@@ -42,31 +56,41 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     await notifier.openLink(link);
   }
 
+  /// 当前 Tab 对应的 source（全部=null）
+  String? _currentSource() {
+    if (_currentTabIndex == 0) return null;
+    final idx = _currentTabIndex - 1;
+    if (idx < _enabledSources.length) return _enabledSources[idx];
+    return null;
+  }
+
+  Future<void> _markAllRead() async {
+    final source = _currentSource();
+    final notifier = ref.read(newsProvider.notifier);
+    final count = await notifier.markAllAsRead(source: source);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('已标记 $count 条为已读'),
+          duration: const Duration(seconds: 1),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final newsAsync = ref.watch(newsProvider);
+    final tabs = ['全部', ..._enabledSources.map((s) => sourceLabels[s] ?? s)];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('华工通知'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: '手动刷新',
-            onPressed: _onRefresh,
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: '设置',
-            onPressed: () {
-              Navigator.pushNamed(context, '/settings');
-            },
-          ),
-        ],
+    return newsAsync.when(
+      loading: () => Scaffold(
+        appBar: AppBar(title: const Text('华工通知')),
+        body: const Center(child: CircularProgressIndicator()),
       ),
-      body: newsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(
+      error: (error, _) => Scaffold(
+        appBar: AppBar(title: const Text('华工通知')),
+        body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -74,80 +98,131 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(height: 16),
               Text('加载失败：$error'),
               const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _onRefresh,
-                child: const Text('重试'),
-              ),
+              ElevatedButton(onPressed: _onRefresh, child: const Text('重试')),
             ],
           ),
         ),
-        data: (news) {
-          if (news.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.inbox_outlined,
-                      size: 64, color: Colors.grey[400]),
-                  const SizedBox(height: 16),
-                  Text(
-                    '暂未获取到通知',
-                    style:
-                        TextStyle(color: Colors.grey[600], fontSize: 16),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _lastCheckTime,
-                    style:
-                        TextStyle(color: Colors.grey[400], fontSize: 12),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    onPressed: _onRefresh,
+      ),
+      data: (news) {
+        // 计算当前 Tab 未读数
+        final currentSource = _currentSource();
+        final unreadCount = news
+            .where((e) =>
+                e.isRead == 0 &&
+                (currentSource == null || e.source == currentSource))
+            .length;
+
+        return DefaultTabController(
+          length: tabs.length,
+          child: Builder(builder: (context) {
+            final tabController = DefaultTabController.of(context);
+            tabController.addListener(() {
+              if (!tabController.indexIsChanging) {
+                _currentTabIndex = tabController.index;
+              }
+            });
+
+            return Scaffold(
+              appBar: AppBar(
+                title: const Text('华工通知'),
+                actions: [
+                  if (unreadCount > 0)
+                    IconButton(
+                      icon: const Icon(Icons.done_all),
+                      tooltip: '全部已读',
+                      onPressed: _markAllRead,
+                    ),
+                  IconButton(
                     icon: const Icon(Icons.refresh),
-                    label: const Text('立即检查'),
+                    tooltip: '手动刷新',
+                    onPressed: _onRefresh,
                   ),
+                  IconButton(
+                    icon: const Icon(Icons.settings),
+                    tooltip: '设置',
+                    onPressed: () async {
+                      await Navigator.pushNamed(context, '/settings');
+                      _loadEnabledSources();
+                    },
+                  ),
+                ],
+                bottom: TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: tabs.map((t) => Tab(text: t)).toList(),
+                ),
+              ),
+              body: Column(
+                children: [
+                  Expanded(
+                    child: TabBarView(
+                      children: tabs.map((tab) {
+                        final source = tab == '全部'
+                            ? null
+                            : _enabledSources[tabs.indexOf(tab) - 1];
+                        final filtered = source == null
+                            ? news
+                            : news
+                                .where((e) => e.source == source)
+                                .toList();
+
+                        if (filtered.isEmpty) {
+                          return RefreshIndicator(
+                            onRefresh: _onRefresh,
+                            child: ListView(
+                              children: [
+                                SizedBox(
+                                  height:
+                                      MediaQuery.of(context).size.height * 0.5,
+                                  child: Center(
+                                    child: Text(
+                                      '暂无通知',
+                                      style: TextStyle(
+                                          color: Colors.grey[500],
+                                          fontSize: 15),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+
+                        return RefreshIndicator(
+                          onRefresh: _onRefresh,
+                          child: ListView.separated(
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
+                            itemBuilder: (_, i) => NewsListItem(
+                              item: filtered[i],
+                              onTap: () => _onItemTap(
+                                  filtered[i].id, filtered[i].link),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  if (_lastCheckTime.isNotEmpty)
+                    Container(
+                      width: double.infinity,
+                      color: Colors.grey[100],
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 8, horizontal: 16),
+                      child: Text(
+                        _lastCheckTime,
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.grey[500]),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
                 ],
               ),
             );
-          }
-
-          return RefreshIndicator(
-            onRefresh: _onRefresh,
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: news.length,
-                    separatorBuilder: (context, index) =>
-                        const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final item = news[index];
-                      return NewsListItem(
-                        item: item,
-                        onTap: () => _onItemTap(item.id, item.link),
-                      );
-                    },
-                  ),
-                ),
-                if (_lastCheckTime.isNotEmpty)
-                  Container(
-                    width: double.infinity,
-                    color: Colors.grey[100],
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 8, horizontal: 16),
-                    child: Text(
-                      _lastCheckTime,
-                      style:
-                          TextStyle(fontSize: 12, color: Colors.grey[500]),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
+          }),
+        );
+      },
     );
   }
 }
