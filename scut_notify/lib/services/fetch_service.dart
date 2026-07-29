@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:html/parser.dart' show parse;
 import 'package:http/http.dart' as http;
 import '../models/news_item.dart';
 
@@ -140,5 +141,99 @@ class FetchService {
     }
 
     return link;
+  }
+
+  // ── 电力学院 HTML 爬取 ──
+
+  /// 电力学院各栏目配置
+  static const List<({String source, String url})> _epColumns = [
+    (source: 'ep_5224', url: 'https://www2.scut.edu.cn/ep/5224/list.htm'),
+    (source: 'ep_5225', url: 'https://www2.scut.edu.cn/ep/5225/list.htm'),
+    (source: 'ep_5226', url: 'https://www2.scut.edu.cn/ep/5226/list.htm'),
+  ];
+
+  /// 每个栏目爬取的页数
+  static const int _epPages = 2;
+
+  /// 获取所有来源的通知（本科生院 + 电力学院）
+  Future<List<NewsItem>> fetchAll() async {
+    final jwItems = await fetchNews();
+    final epItems = await _fetchEpNews();
+    return [...jwItems, ...epItems];
+  }
+
+  /// 爬取电力学院所有栏目的通知
+  Future<List<NewsItem>> _fetchEpNews() async {
+    final allItems = <NewsItem>[];
+    for (final col in _epColumns) {
+      for (int page = 1; page <= _epPages; page++) {
+        final url = '${col.url}${page > 1 ? '?page=$page' : ''}';
+        try {
+          final html = await _fetchEpPage(url);
+          final items = _parseEpPage(html, col.source);
+          allItems.addAll(items);
+        } catch (e) {
+          print('[FetchService] 电力学院 $col.source 第$page页 失败: $e');
+        }
+      }
+    }
+    return allItems;
+  }
+
+  /// 获取单个 HTML 页面
+  Future<String> _fetchEpPage(String url) async {
+    final response = await http.get(Uri.parse(url)).timeout(_timeout);
+    if (response.statusCode != 200) {
+      throw Exception('HTTP ${response.statusCode}');
+    }
+    return response.body;
+  }
+
+  /// 解析电力学院列表页 HTML
+  /// 提取标题（从 <a title="...">）、链接和日期
+  List<NewsItem> _parseEpPage(String html, String source) {
+    final items = <NewsItem>[];
+    final now = DateTime.now().toIso8601String();
+
+    // 正则匹配：href + title + 链接文本
+    // 格式：<a href="/ep/2026/0720/c5224a632753/page.htm" target="_blank" title="标题">标题</a>
+    final linkRegex = RegExp(
+      r'<a[^>]*href="(/ep/\d+/\d+/c(\d+)a(\d+)/page\.htm)"[^>]*title="([^"]*)"[^>]*>([^<]*)</a>',
+    );
+
+    for (final match in linkRegex.allMatches(html)) {
+      final href = match.group(1)!;
+      final columnId = match.group(2)!;
+      final articleId = match.group(3)!;
+      final title = match.group(4)!.trim();
+      final id = 'c${columnId}a$articleId';
+      final link = 'https://www2.scut.edu.cn$href';
+
+      if (title.isEmpty && id.isEmpty) continue;
+
+      // 尝试在链接附近提取日期（格式 yyyy-MM-dd）
+      final date = _extractDateNear(html, match.start);
+
+      items.add(NewsItem(
+        id: id,
+        title: title,
+        link: link,
+        date: date,
+        source: source,
+        createdAt: now,
+      ));
+    }
+
+    return items;
+  }
+
+  /// 在给定位置附近查找日期字符串
+  String? _extractDateNear(String html, int pos) {
+    // 在匹配位置前后 300 字符内查找 yyyy-MM-dd 格式
+    final start = (pos - 200).clamp(0, html.length);
+    final end = (pos + 300).clamp(0, html.length);
+    final context = html.substring(start, end);
+    final dateMatch = RegExp(r'(\d{4}-\d{2}-\d{2})').firstMatch(context);
+    return dateMatch?.group(1);
   }
 }

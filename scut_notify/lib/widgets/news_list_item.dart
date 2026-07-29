@@ -93,6 +93,12 @@ class NewsListItem extends StatelessWidget {
     switch (source) {
       case 'jw':
         return '本科生院';
+      case 'ep_5224':
+        return '电力教职工';
+      case 'ep_5225':
+        return '电力本科生';
+      case 'ep_5226':
+        return '电力研究生';
       default:
         return source;
     }

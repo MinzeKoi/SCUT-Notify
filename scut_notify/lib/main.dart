@@ -25,7 +25,7 @@ void callbackDispatcher() {
         final fetchService = FetchService();
         final dbService = DatabaseService();
 
-        final items = await fetchService.fetchNews();
+        final items = await fetchService.fetchAll();
         if (items.isEmpty) return true;
 
         final ids = items.map((e) => e.id).toList();

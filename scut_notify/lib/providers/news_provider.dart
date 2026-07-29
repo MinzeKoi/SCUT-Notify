@@ -36,7 +36,7 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
   Future<void> refresh() async {
     state = const AsyncValue.loading();
     try {
-      final fetchedItems = await _fetchService.fetchNews();
+      final fetchedItems = await _fetchService.fetchAll();
 
       if (fetchedItems.isEmpty) {
         await _loadFromDatabase();
@@ -73,7 +73,7 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
   /// 后台定时检查（不显示 loading 状态）
   Future<void> scheduledCheck() async {
     try {
-      final fetchedItems = await _fetchService.fetchNews();
+      final fetchedItems = await _fetchService.fetchAll();
       if (fetchedItems.isEmpty) return;
 
       final fetchedIds = fetchedItems.map((e) => e.id).toList();
