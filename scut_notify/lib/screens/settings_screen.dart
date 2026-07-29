@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:workmanager/workmanager.dart';
 import '../../constants.dart';
 import '../services/database_service.dart';
+import '../services/notification_service.dart';
 
 /// 设置页面
 /// 管理定时检查频率和通知开关
@@ -20,6 +22,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// 来源开关状态
   final Map<String, bool> _sourceEnabled = {};
+  final _mockController = TextEditingController();
 
   /// 可选的检查间隔
   static const List<({String label, int minutes})> _intervalOptions = [
@@ -40,6 +43,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _checkIntervalMinutes = prefs.getInt('check_interval_minutes') ?? 60;
       _notificationsEnabled = prefs.getBool('notifications_enabled') ?? true;
+      _mockController.text = prefs.getString('mock_news_json') ?? '';
       for (final s in sourceKeys) {
         _sourceEnabled[s] = prefs.getBool('source_${s}_enabled') ?? true;
       }
@@ -95,6 +99,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       }
     }
+  }
+
+  Future<void> _saveMockAndRefresh() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('mock_news_json', _mockController.text);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已保存，返回主页后将刷新'), duration: Duration(seconds: 1)),
+      );
+    }
+  }
+
+  void _sendTestNotification() {
+    NotificationService().push(
+      title: '测试通知',
+      body: '这是一条测试通知 — ${DateTime.now().toString().substring(0, 19)}',
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('测试通知已发送'), duration: Duration(seconds: 1)),
+    );
+  }
+
+  void _startBackgroundTest() {
+    Workmanager().registerOneOffTask(
+      'bg_test',
+      'bg_test',
+      initialDelay: const Duration(minutes: 1),
+      existingWorkPolicy: ExistingWorkPolicy.replace,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('后台测试任务已注册，1分钟后执行'), duration: Duration(seconds: 2)),
+    );
+  }
+
+  @override
+  void dispose() {
+    _mockController.dispose();
+    super.dispose();
   }
 
   @override
@@ -171,6 +213,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Divider(),
 
           const _SectionHeader(title: '调试'),
+
+          // 模拟通知源
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: TextField(
+              controller: _mockController,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                hintText: '[{"title": "测试通知", "url": "https://..."}]',
+                border: OutlineInputBorder(),
+                labelText: '模拟通知 JSON',
+                alignLabelWithHint: true,
+              ),
+              style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: ElevatedButton.icon(
+              onPressed: _saveMockAndRefresh,
+              icon: const Icon(Icons.save, size: 18),
+              label: const Text('保存并返回刷新'),
+            ),
+          ),
+
+          const Divider(),
+
+          // 测试按钮
+          ListTile(
+            title: const Text('发送测试通知'),
+            subtitle: const Text('立即推送一条测试通知到通知栏'),
+            leading: const Icon(Icons.notifications_active, color: Colors.orange),
+            onTap: _sendTestNotification,
+          ),
+          ListTile(
+            title: const Text('启动后台测试（1 分钟）'),
+            subtitle: const Text('注册 1 分钟后执行的 WorkManager 任务'),
+            leading: const Icon(Icons.timer, color: Colors.blue),
+            onTap: _startBackgroundTest,
+          ),
+
+          const Divider(),
+
+          // 清除数据
           ListTile(
             title: const Text('清除所有通知'),
             subtitle: const Text('删除数据库中已存储的全部通知数据'),

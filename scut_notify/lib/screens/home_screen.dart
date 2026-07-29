@@ -143,6 +143,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     onPressed: () async {
                       await Navigator.pushNamed(context, '/settings');
                       _loadEnabledSources();
+                      _onRefresh();
                     },
                   ),
                 ],
@@ -163,6 +164,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         final filtered = source == null
                             ? news.where((e) => _enabledSources.contains(e.source)).toList()
                             : news.where((e) => e.source == source).toList();
+
+                        // 按日期降序排列
+                        filtered.sort((a, b) => (b.date ?? '').compareTo(a.date ?? ''));
 
                         if (filtered.isEmpty) {
                           return RefreshIndicator(

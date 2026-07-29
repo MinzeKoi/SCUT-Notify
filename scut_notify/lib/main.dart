@@ -6,6 +6,7 @@ import 'package:workmanager/workmanager.dart';
 import 'services/notification_service.dart';
 import 'services/fetch_service.dart';
 import 'services/database_service.dart';
+import 'models/news_item.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
 
@@ -38,6 +39,24 @@ void callbackDispatcher() {
         }
       } catch (e) {
         print('[WorkManager] 后台任务失败: $e');
+      }
+    } else if (taskName == 'bg_test') {
+      // 后台测试任务：插入一条测试通知
+      try {
+        final dbService = DatabaseService();
+        final now = DateTime.now().toIso8601String();
+        final item = NewsItem(
+          id: 'bg_test_${DateTime.now().millisecondsSinceEpoch}',
+          title: '后台测试通知 — ${now.substring(11, 19)}',
+          link: '',
+          date: now.substring(0, 10),
+          source: 'debug',
+          createdAt: now,
+        );
+        await dbService.insertNewsBatch([item]);
+        print('[WorkManager] 后台测试通知已插入');
+      } catch (e) {
+        print('[WorkManager] 后台测试失败: $e');
       }
     }
     return true;

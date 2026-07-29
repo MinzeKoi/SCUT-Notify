@@ -179,6 +179,10 @@ class FetchService {
       }
     }
 
+    // 模拟通知源（调试用）
+    final mockItems = await _fetchMock();
+    allItems.addAll(mockItems);
+
     return allItems;
   }
 
@@ -257,5 +261,30 @@ class FetchService {
     final context = html.substring(start, end);
     final dateMatch = RegExp(r'(\d{4}-\d{2}-\d{2})').firstMatch(context);
     return dateMatch?.group(1);
+  }
+
+  /// 读取模拟通知源（调试用）
+  /// 从 SharedPreferences 读取 JSON，复用 _parseResponse 解析
+  Future<List<NewsItem>> _fetchMock() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final json = prefs.getString('mock_news_json');
+      if (json == null || json.trim().isEmpty) return [];
+
+      final items = _parseResponse(json);
+      return items.map((item) => NewsItem(
+        id: item.id,
+        title: item.title,
+        link: item.link,
+        date: item.date,
+        source: 'mock',
+        isRead: 0,
+        isNotified: 0,
+        createdAt: item.createdAt,
+      )).toList();
+    } catch (e) {
+      print('[FetchService] 模拟通知源解析失败: $e');
+      return [];
+    }
   }
 }

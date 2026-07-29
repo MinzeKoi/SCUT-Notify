@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/news_item.dart';
 import '../services/fetch_service.dart';
@@ -62,6 +63,9 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
       }
 
       await _loadFromDatabase();
+      // 记录本次检查时间
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('last_check_time', DateTime.now().toIso8601String());
     } catch (e, st) {
       await _loadFromDatabase();
       if (state is! AsyncData) {
@@ -131,14 +135,15 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
 
   /// 获取上次检查时间字符串
   Future<String> getLastCheckTime() async {
-    final latest = await _dbService.getLatestCreatedAt();
-    if (latest == null) return '尚未检查';
+    final prefs = await SharedPreferences.getInstance();
+    final iso = prefs.getString('last_check_time');
+    if (iso == null) return '尚未检查';
     try {
-      final dt = DateTime.parse(latest);
+      final dt = DateTime.parse(iso);
       return '上次检查：${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} '
           '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
     } catch (_) {
-      return '上次检查：$latest';
+      return '尚未检查';
     }
   }
 }
