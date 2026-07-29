@@ -198,7 +198,7 @@ class FetchService {
     // 正则匹配：href + title + 链接文本
     // 格式：<a href="/ep/2026/0720/c5224a632753/page.htm" target="_blank" title="标题">标题</a>
     final linkRegex = RegExp(
-      r'<a[^>]*href="(/ep/\d+/\d+/c(\d+)a(\d+)/page\.htm)"[^>]*title="([^"]*)"[^>]*>([^<]*)</a>',
+      r'''<a[^>]*href=["'](/ep/\d+/\d+/c(\d+)a(\d+)/page\.htm)["'][^>]*title=["']([^"']*)["'][^>]*>([^<]*)</a>''',
     );
 
     for (final match in linkRegex.allMatches(html)) {
