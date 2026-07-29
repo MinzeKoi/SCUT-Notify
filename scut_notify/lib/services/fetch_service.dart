@@ -6,18 +6,24 @@ import '../models/news_item.dart';
 class FetchService {
   /// 当前目标 API 地址
   static const String _baseUrl =
-      'https://jw.scut.edu.cn/zhinan/jw/api/v2/getIndexAdvertisement.do';
+      'https://jw.scut.edu.cn/zhinan/jw/api/v2/findInformNotice.do';
+
+  /// 每次拉取的页大小
+  static const int _pageSize = 20;
 
   /// HTTP 请求超时时间
   static const Duration _timeout = Duration(seconds: 10);
 
-  /// 获取本科院首页通知公告
+  /// 获取本科院通知公告列表
+  /// [pageNo] 页码，从 1 开始
   /// 返回解析后的 NewsItem 列表
   /// 网络错误或解析失败时返回空列表
-  Future<List<NewsItem>> fetchNews() async {
+  Future<List<NewsItem>> fetchNews({int pageNo = 1}) async {
     try {
+      final uri =
+          Uri.parse('$_baseUrl?pageNo=$pageNo&pageSize=$_pageSize&tag=0');
       final response =
-          await http.get(Uri.parse(_baseUrl)).timeout(_timeout);
+          await http.post(uri).timeout(_timeout);
 
       if (response.statusCode != 200) {
         print(
@@ -34,7 +40,7 @@ class FetchService {
 
   /// 解析 API 返回的 JSON
   /// 本科院实际格式：
-  /// { "data": [ { "name": "标题", "link": "https://..", "bannerUrl": "https://.." } ] }
+  /// { "data": { "list": [ { "id": "...", "title": "...", "createDate": "MM.dd" } ] } }
   List<NewsItem> _parseResponse(String body) {
     try {
       final decoded = json.decode(body);
@@ -45,18 +51,16 @@ class FetchService {
       if (decoded is List) {
         dataList = decoded;
       } else if (decoded is Map<String, dynamic>) {
-        dataList = (decoded['data'] ??
-                decoded['result'] ??
-                decoded['list'] ??
-                decoded['rows'] ??
-                []) as List<dynamic>;
-        if (dataList.isEmpty) {
-          for (final v in decoded.values) {
-            if (v is List && v.isNotEmpty && v.first is Map) {
-              dataList = v;
-              break;
-            }
-          }
+        // 新 API：data.list，旧 API：data 直接是数组
+        final data = decoded['data'];
+        if (data is List) {
+          dataList = data;
+        } else if (data is Map<String, dynamic>) {
+          dataList = (data['list'] ??
+                  data['rows'] ??
+                  []) as List<dynamic>;
+        } else {
+          dataList = [];
         }
       } else {
         print('[FetchService] 无法识别的 JSON 格式');
@@ -65,16 +69,14 @@ class FetchService {
 
       return dataList.map((item) {
         final map = item as Map<String, dynamic>;
-        // 标题：本科院 API 用 name，其他来源可能用 title
-        final title = (map['name'] ?? map['title'] ?? '').toString();
-        final link = _extractLink(map);
-        // 唯一标识：优先用 URL 的 hash（本科院 API 没有独立 id 字段）
-        final id = _extractId(map, link);
-        // 日期：本科院 API 没有日期字段
-        final date = (map['releaseTime'] ??
+        final id = _extractId(map);
+        // 标题：新 API 用 title，旧 API 用 name
+        final title = (map['title'] ?? map['name'] ?? '').toString();
+        final link = _extractLink(map, id);
+        // 日期：新 API 用 createDate（格式 "MM.dd"）
+        final date = (map['createDate'] ??
+                map['releaseTime'] ??
                 map['date'] ??
-                map['createTime'] ??
-                map['publishDate'] ??
                 '')
             .toString();
 
@@ -96,23 +98,22 @@ class FetchService {
   }
 
   /// 从 API 返回的 item 中提取唯一 ID
-  /// 优先用 id/articleId/noticeId/newsId 字段
-  /// 都没有时用 link 的 hashCode 作为标识
-  String _extractId(Map<String, dynamic> map, String link) {
-    final explicitId = (map['id'] ??
+  String _extractId(Map<String, dynamic> map) {
+    final id = (map['id'] ??
             map['articleId'] ??
             map['noticeId'] ??
             map['newsId'] ??
             '')
         .toString();
-    if (explicitId.isNotEmpty) return explicitId;
-    // 本科院 API 没有独立 id，用 link 的 hash 作为唯一标识
-    return link.isNotEmpty ? link.hashCode.toString() : '';
+    if (id.isNotEmpty) return id;
+    // 所有 id 字段都不存在时，用 title 的 hash 兜底
+    final title = (map['title'] ?? map['name'] ?? '').toString();
+    return title.isNotEmpty ? title.hashCode.toString() : '';
   }
 
   /// 从 API 返回的 item 中提取链接 URL
-  /// 支持相对路径自动补全域名
-  String _extractLink(Map<String, dynamic> map) {
+  /// 优先使用 link/url 字段；没有时基于 id 构造 SPA 详情链接
+  String _extractLink(Map<String, dynamic> map, String id) {
     var link = (map['url'] ??
             map['urlLink'] ??
             map['link'] ??
@@ -120,19 +121,23 @@ class FetchService {
             '')
         .toString();
 
-    if (link.isNotEmpty && !link.startsWith('http')) {
-      if (link.startsWith('/')) {
-        link = 'https://jw.scut.edu.cn$link';
-      } else {
-        link = 'https://jw.scut.edu.cn/$link';
+    if (link.isNotEmpty) {
+      if (!link.startsWith('http')) {
+        if (link.startsWith('/')) {
+          link = 'https://jw.scut.edu.cn$link';
+        } else {
+          link = 'https://jw.scut.edu.cn/$link';
+        }
       }
+      link = link
+          .replaceAll('&amp;', '&')
+          .replaceAll('&lt;', '<')
+          .replaceAll('&gt;', '>');
+    } else if (id.isNotEmpty) {
+      // 新 API 无 link 字段，用 SPA 路由拼接
+      link =
+          'https://jw.scut.edu.cn/dist/#/detail/index?id=$id&type=notice';
     }
-
-    // HTML 实体转义
-    link = link
-        .replaceAll('&amp;', '&')
-        .replaceAll('&lt;', '<')
-        .replaceAll('&gt;', '>');
 
     return link;
   }
