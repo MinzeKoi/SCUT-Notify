@@ -21,6 +21,7 @@ pkgs.mkShell {
     curl
     xz
     git
+    gh
     which
   ];
 
