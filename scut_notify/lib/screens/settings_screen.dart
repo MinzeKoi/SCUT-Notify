@@ -11,8 +11,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  /// 检查间隔（分钟），默认 240 分钟 = 4 小时
-  int _checkIntervalMinutes = 240;
+  /// 检查间隔（分钟），默认 60 分钟 = 1 小时
+  int _checkIntervalMinutes = 60;
   bool _notificationsEnabled = true;
   bool _loading = true;
 
@@ -33,7 +33,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
-      _checkIntervalMinutes = prefs.getInt('check_interval_minutes') ?? 240;
+      _checkIntervalMinutes = prefs.getInt('check_interval_minutes') ?? 60;
       _notificationsEnabled = prefs.getBool('notifications_enabled') ?? true;
       _loading = false;
     });
@@ -74,12 +74,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             groupValue: _checkIntervalMinutes,
             onChanged: (v) => _setInterval(v ?? _checkIntervalMinutes),
             child: Column(
-              children: _intervalOptions
-                  .map((option) => RadioListTile<int>(
-                        title: Text(option.label),
-                        value: option.minutes,
-                      ))
-                  .toList(),
+              children: [
+                ..._intervalOptions.map((option) => RadioListTile<int>(
+                      title: Text(option.label),
+                      value: option.minutes,
+                    )),
+                Padding(
+                  padding: const EdgeInsets.only(left: 16, bottom: 8),
+                  child: Text(
+                    '频率更改将在下次启动应用时生效',
+                    style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+                  ),
+                ),
+              ],
             ),
           ),
 
