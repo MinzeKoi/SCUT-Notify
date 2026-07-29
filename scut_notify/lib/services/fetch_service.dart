@@ -207,7 +207,8 @@ class FetchService {
     if (response.statusCode != 200) {
       throw Exception('HTTP ${response.statusCode}');
     }
-    return response.body;
+    // 服务器未声明 charset，手动用 UTF-8 解码
+    return utf8.decode(response.bodyBytes);
   }
 
   /// 解析电力学院列表页 HTML

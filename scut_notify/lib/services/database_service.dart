@@ -163,4 +163,10 @@ class DatabaseService {
     ));
     return result ?? 0;
   }
+
+  /// 清空所有通知数据
+  Future<int> clearAll() async {
+    final db = await database;
+    return db.delete('news');
+  }
 }

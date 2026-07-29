@@ -161,10 +161,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ? null
                             : _enabledSources[tabs.indexOf(tab) - 1];
                         final filtered = source == null
-                            ? news
-                            : news
-                                .where((e) => e.source == source)
-                                .toList();
+                            ? news.where((e) => _enabledSources.contains(e.source)).toList()
+                            : news.where((e) => e.source == source).toList();
 
                         if (filtered.isEmpty) {
                           return RefreshIndicator(

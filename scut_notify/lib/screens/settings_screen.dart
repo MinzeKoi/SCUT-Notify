@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants.dart';
+import '../services/database_service.dart';
 
 /// 设置页面
 /// 管理定时检查频率和通知开关
@@ -68,6 +69,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _sourceEnabled[source] = enabled;
     });
+  }
+
+  Future<void> _clearAll() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('确认清除'),
+        content: const Text('将删除所有已存储的通知数据，不可撤销。继续？'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('清除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await DatabaseService().clearAll();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('已清除所有通知数据'), duration: Duration(seconds: 1)),
+        );
+      }
+    }
   }
 
   @override
@@ -139,6 +166,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const ListTile(
             title: Text('数据来源'),
             subtitle: Text('华南理工大学本科生院'),
+          ),
+
+          const Divider(),
+
+          const _SectionHeader(title: '调试'),
+          ListTile(
+            title: const Text('清除所有通知'),
+            subtitle: const Text('删除数据库中已存储的全部通知数据'),
+            leading: const Icon(Icons.delete_outline, color: Colors.red),
+            onTap: _clearAll,
           ),
         ],
       ),
