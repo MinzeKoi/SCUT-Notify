@@ -72,7 +72,7 @@ Future<void> main() async {
     _taskName,
     _taskName,
     frequency: Duration(minutes: intervalMinutes),
-    existingWorkPolicy: ExistingWorkPolicy.keep,
+    existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
   );
 
   runApp(const ProviderScope(child: MyApp()));
