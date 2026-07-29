@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:gbk_codec/gbk_codec.dart';
 import 'package:html/parser.dart' show parse;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -202,14 +201,13 @@ class FetchService {
     return allItems;
   }
 
-  /// 获取单个 HTML 页面（GBK 编码）
+  /// 获取单个 HTML 页面
   Future<String> _fetchEpPage(String url) async {
     final response = await http.get(Uri.parse(url)).timeout(_timeout);
     if (response.statusCode != 200) {
       throw Exception('HTTP ${response.statusCode}');
     }
-    // 电力学院页面使用 GBK 编码，需要手动解码
-    return gbk_bytes.decode(response.bodyBytes);
+    return response.body;
   }
 
   /// 解析电力学院列表页 HTML
