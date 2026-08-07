@@ -3,6 +3,7 @@ import 'package:html/parser.dart' show parse;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/news_item.dart';
+import 'database_service.dart';
 
 /// 华南理工大学本科生院 API 爬取服务
 class FetchService {
@@ -287,4 +288,34 @@ class FetchService {
       return [];
     }
   }
+}
+
+/// 检查并入库新通知（可在主 isolate 或服务 isolate 中调用）
+///
+/// 返回值：[新通知数量, 新通知列表（用于推送）]
+/// 不推送通知，不更新 UI 状态——由调用方决定后续操作
+Future<(int newCount, List<NewsItem> newItems)> checkForNewNotices() async {
+  final fetchService = FetchService();
+  final dbService = DatabaseService();
+
+  final fetchedItems = await fetchService.fetchAll();
+  if (fetchedItems.isEmpty) return (0, <NewsItem>[]);
+
+  final fetchedIds = fetchedItems.map((e) => e.id).toList();
+  final newIds = await dbService.getNewIds(fetchedIds);
+
+  final newItems =
+      fetchedItems.where((item) => newIds.contains(item.id)).toList();
+
+  if (newItems.isNotEmpty) {
+    await dbService.insertNewsBatch(newItems);
+  }
+
+  return (newItems.length, newItems);
+}
+
+/// 更新「上次检查时间」到 SharedPreferences
+Future<void> updateLastCheckTime() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString('last_check_time', DateTime.now().toIso8601String());
 }
