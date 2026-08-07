@@ -41,7 +41,7 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
     _isChecking = true;
     state = const AsyncValue.loading();
     try {
-      final (newCount, newItems) = await _checkFn();
+      final (_, newItems) = await _checkFn();
 
       if (newItems.isNotEmpty) {
         final notifications = newItems.map((item) => (

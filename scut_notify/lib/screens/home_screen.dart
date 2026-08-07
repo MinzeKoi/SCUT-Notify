@@ -48,6 +48,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _autoCheckIfNeeded() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      await prefs.reload(); // 获取服务 isolate 写入的最新检查时间
       final lastCheckIso = prefs.getString('last_check_time');
       final intervalMinutes = prefs.getInt('check_interval_minutes') ?? 60;
 

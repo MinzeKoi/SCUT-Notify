@@ -46,12 +46,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   Future<void> _initForegroundService() async {
-    final prefs = await SharedPreferences.getInstance();
-    final intervalMinutes = prefs.getInt('check_interval_minutes') ?? 60;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final intervalMinutes = prefs.getInt('check_interval_minutes') ?? 60;
 
-    final fgManager = ForegroundServiceManager();
-    await fgManager.init(intervalMinutes: intervalMinutes);
-    await fgManager.requestPermissions();
+      final fgManager = ForegroundServiceManager();
+      await fgManager.init(intervalMinutes: intervalMinutes);
+      await fgManager.requestPermissions();
+    } catch (e) {
+      print('[MyApp] 前台服务初始化失败: $e');
+      return;
+    }
     if (mounted) _fgReady = true;
   }
 
@@ -83,6 +88,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
     try {
       await fgManager.start();
+      // 启动期间若用户已切回前台，立即停止
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) {
+        await fgManager.stop();
+      }
     } catch (e) {
       print('[MyApp] 前台服务启动失败: $e');
     }

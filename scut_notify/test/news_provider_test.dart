@@ -72,6 +72,14 @@ void main() {
     expect(prefs.getString('last_check_time'), isNotNull);
   });
 
+  test('scheduledCheck 无新通知时也会写入 last_check_time', () async {
+    final notifier = makeNotifier(checkFn: () async => (0, <NewsItem>[]));
+    await notifier.scheduledCheck();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('last_check_time'), isNotNull);
+  });
+
   test('refresh 防并发：并发调用时 checkFn 只执行一次', () async {
     var callCount = 0;
     final completer = Completer<(int, List<NewsItem>)>();
