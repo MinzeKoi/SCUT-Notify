@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:workmanager/workmanager.dart';
 import '../../constants.dart';
 import '../services/database_service.dart';
+import '../services/foreground_service.dart';
 import '../services/notification_service.dart';
 
 /// 设置页面
@@ -57,6 +57,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _checkIntervalMinutes = minutes;
     });
+
+    // 实时生效：重启前台服务
+    final fgManager = ForegroundServiceManager();
+    if (await fgManager.isRunning) {
+      await fgManager.restart();
+    }
   }
 
   Future<void> _setNotifications(bool enabled) async {
@@ -121,18 +127,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _startBackgroundTest() {
-    Workmanager().registerOneOffTask(
-      'bg_test',
-      'bg_test',
-      initialDelay: const Duration(minutes: 1),
-      existingWorkPolicy: ExistingWorkPolicy.replace,
-    );
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('后台测试任务已注册，1分钟后执行'), duration: Duration(seconds: 2)),
-    );
-  }
-
   @override
   void dispose() {
     _mockController.dispose();
@@ -166,7 +160,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Padding(
                   padding: const EdgeInsets.only(left: 16, bottom: 8),
                   child: Text(
-                    '频率更改将在下次启动应用时生效',
+                    '实时生效（若后台服务运行中会自动重启）',
                     style: TextStyle(fontSize: 12, color: Colors.grey[500]),
                   ),
                 ),
@@ -247,13 +241,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             leading: const Icon(Icons.notifications_active, color: Colors.orange),
             onTap: _sendTestNotification,
           ),
-          ListTile(
-            title: const Text('启动后台测试（1 分钟）'),
-            subtitle: const Text('注册 1 分钟后执行的 WorkManager 任务'),
-            leading: const Icon(Icons.timer, color: Colors.blue),
-            onTap: _startBackgroundTest,
-          ),
-
           const Divider(),
 
           // 清除数据
