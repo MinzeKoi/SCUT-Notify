@@ -38,6 +38,8 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  bool _fgReady = false;
+
   @override
   void initState() {
     super.initState();
@@ -52,6 +54,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     final fgManager = ForegroundServiceManager();
     await fgManager.init(intervalMinutes: intervalMinutes);
     await fgManager.requestPermissions();
+    if (mounted) _fgReady = true;
   }
 
   @override
@@ -64,9 +67,23 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final fgManager = ForegroundServiceManager();
     if (state == AppLifecycleState.paused) {
-      fgManager.start();
+      _startServiceWhenReady(fgManager);
     } else if (state == AppLifecycleState.resumed) {
-      fgManager.stop();
+      fgManager.stop().catchError((_) {});
+    }
+  }
+
+  /// 等待前台服务初始化完成后启动（最多等 5 秒）
+  Future<void> _startServiceWhenReady(ForegroundServiceManager fgManager) async {
+    for (int i = 0; i < 50 && !_fgReady; i++) {
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    if (_fgReady) {
+      try {
+        await fgManager.start();
+      } catch (e) {
+        print('[MyApp] 前台服务启动失败: $e');
+      }
     }
   }
 

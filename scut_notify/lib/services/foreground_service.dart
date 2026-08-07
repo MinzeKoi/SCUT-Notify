@@ -79,9 +79,12 @@ class ForegroundServiceManager {
     await FlutterForegroundTask.stopService();
   }
 
-  /// 重启服务（设置变更后调用）
+  /// 重启服务（设置变更后调用），重新读取间隔并应用
   Future<void> restart() async {
     await stop();
+    final prefs = await SharedPreferences.getInstance();
+    final intervalMinutes = prefs.getInt('check_interval_minutes') ?? 60;
+    await init(intervalMinutes: intervalMinutes);
     await start();
   }
 
