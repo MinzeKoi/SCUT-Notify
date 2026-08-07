@@ -35,8 +35,8 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
   /// 手动刷新 — 拉取 API 数据，比对本地，推送新通知
   Future<void> refresh() async {
     if (_isChecking) return;
-    state = const AsyncValue.loading();
     _isChecking = true;
+    state = const AsyncValue.loading();
     try {
       final (newCount, newItems) = await checkForNewNotices();
 
@@ -67,7 +67,7 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
     if (_isChecking) return;
     _isChecking = true;
     try {
-      final (newCount, newItems) = await checkForNewNotices();
+      final (_, newItems) = await checkForNewNotices();
       if (newItems.isNotEmpty) {
         final notifications = newItems.map((item) => (
               title: item.title,
@@ -78,10 +78,8 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
         await _notifService.pushMultiple(notifications);
         await _loadFromDatabase();
       }
-      if (newCount > 0) {
-        // 有新通知才更新检查时间（无新通知也记录时间，确保打开检测准确）
-        await updateLastCheckTime();
-      }
+      // 无论有无新通知都记录检查时间，保证打开应用时的阈值判断准确
+      await updateLastCheckTime();
     } catch (e) {
       print('[NewsNotifier] 后台检查失败: $e');
     } finally {
