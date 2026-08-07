@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants.dart';
 import '../providers/news_provider.dart';
+import '../services/date_utils.dart';
 import '../widgets/news_list_item.dart';
 
 /// 新闻列表主页
@@ -166,7 +167,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             : news.where((e) => e.source == source).toList();
 
                         // 按日期降序排列
-                        filtered.sort((a, b) => (b.date ?? '').compareTo(a.date ?? ''));
+                        filtered.sort((a, b) {
+                          final da = parseDate(a.date);
+                          final db = parseDate(b.date);
+                          if (da == null && db == null) return 0;
+                          if (da == null) return 1; // null 排最后
+                          if (db == null) return -1;
+                          return db.compareTo(da); // 降序
+                        });
 
                         if (filtered.isEmpty) {
                           return RefreshIndicator(
