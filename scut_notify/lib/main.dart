@@ -25,8 +25,6 @@ Future<void> main() async {
   // 3. 初始化前台服务通信端口
   ForegroundServiceManager().initCommunication();
 
-  // 4. 不再注册 WorkManager 定时任务（前台服务接管）
-
   runApp(const ProviderScope(child: MyApp()));
 }
 
@@ -78,12 +76,15 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     for (int i = 0; i < 50 && !_fgReady; i++) {
       await Future.delayed(const Duration(milliseconds: 100));
     }
-    if (_fgReady) {
-      try {
-        await fgManager.start();
-      } catch (e) {
-        print('[MyApp] 前台服务启动失败: $e');
-      }
+    if (!_fgReady) return;
+    // 等待期间若已切回前台，放弃启动（防止前台误启动服务）
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) {
+      return;
+    }
+    try {
+      await fgManager.start();
+    } catch (e) {
+      print('[MyApp] 前台服务启动失败: $e');
     }
   }
 

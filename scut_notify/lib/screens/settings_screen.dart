@@ -58,8 +58,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _checkIntervalMinutes = minutes;
     });
 
-    // 实时生效：重启前台服务
+    // 无条件更新静态配置，保证下次启动服务时使用新间隔
     final fgManager = ForegroundServiceManager();
+    await fgManager.init(intervalMinutes: minutes);
+    // 服务运行中则重启立即生效
     if (await fgManager.isRunning) {
       await fgManager.restart();
     }

@@ -9,14 +9,17 @@ import '../services/notification_service.dart';
 
 /// 新闻列表状态管理
 class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
+  final Future<(int, List<NewsItem>)> Function() _checkFn;
   final DatabaseService _dbService;
   final NotificationService _notifService;
   bool _isChecking = false;
 
   NewsNotifier({
+    Future<(int, List<NewsItem>)> Function()? checkFn,
     DatabaseService? dbService,
     NotificationService? notifService,
-  })  : _dbService = dbService ?? DatabaseService(),
+  })  : _checkFn = checkFn ?? checkForNewNotices,
+        _dbService = dbService ?? DatabaseService(),
         _notifService = notifService ?? NotificationService(),
         super(const AsyncValue.loading()) {
     _loadFromDatabase();
@@ -38,7 +41,7 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
     _isChecking = true;
     state = const AsyncValue.loading();
     try {
-      final (newCount, newItems) = await checkForNewNotices();
+      final (newCount, newItems) = await _checkFn();
 
       if (newItems.isNotEmpty) {
         final notifications = newItems.map((item) => (
@@ -67,7 +70,7 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
     if (_isChecking) return;
     _isChecking = true;
     try {
-      final (_, newItems) = await checkForNewNotices();
+      final (_, newItems) = await _checkFn();
       if (newItems.isNotEmpty) {
         final notifications = newItems.map((item) => (
               title: item.title,

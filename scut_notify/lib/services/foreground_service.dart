@@ -115,7 +115,9 @@ class NotifyTaskHandler extends TaskHandler {
     print('[FG Task] 第 $_checkCount 次检查');
     try {
       // 重新读取设置（用户可能在运行时改了）
+      // 服务 isolate 的 SharedPreferences 有独立缓存，需 reload 获取主 isolate 最新设置
       final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
       final notificationsEnabled =
           prefs.getBool('notifications_enabled') ?? true;
 
@@ -126,7 +128,7 @@ class NotifyTaskHandler extends TaskHandler {
       );
 
       // 执行检查
-      final (newCount, newItems) = await checkForNewNotices();
+      final (_, newItems) = await checkForNewNotices();
 
       if (newItems.isNotEmpty && notificationsEnabled) {
         // 在服务 isolate 中使用 NotificationService 推送
