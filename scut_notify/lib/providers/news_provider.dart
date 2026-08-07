@@ -2,22 +2,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/news_item.dart';
-import '../services/fetch_service.dart';
+import '../services/fetch_service.dart'
+    show checkForNewNotices, updateLastCheckTime;
 import '../services/database_service.dart';
 import '../services/notification_service.dart';
 
 /// 新闻列表状态管理
 class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
-  final FetchService _fetchService;
   final DatabaseService _dbService;
   final NotificationService _notifService;
+  bool _isChecking = false;
 
   NewsNotifier({
-    FetchService? fetchService,
     DatabaseService? dbService,
     NotificationService? notifService,
-  })  : _fetchService = fetchService ?? FetchService(),
-        _dbService = dbService ?? DatabaseService(),
+  })  : _dbService = dbService ?? DatabaseService(),
         _notifService = notifService ?? NotificationService(),
         super(const AsyncValue.loading()) {
     _loadFromDatabase();
@@ -35,24 +34,13 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
 
   /// 手动刷新 — 拉取 API 数据，比对本地，推送新通知
   Future<void> refresh() async {
+    if (_isChecking) return;
     state = const AsyncValue.loading();
+    _isChecking = true;
     try {
-      final fetchedItems = await _fetchService.fetchAll();
-
-      if (fetchedItems.isEmpty) {
-        await _loadFromDatabase();
-        return;
-      }
-
-      final fetchedIds = fetchedItems.map((e) => e.id).toList();
-      final newIds = await _dbService.getNewIds(fetchedIds);
-
-      final newItems =
-          fetchedItems.where((item) => newIds.contains(item.id)).toList();
+      final (newCount, newItems) = await checkForNewNotices();
 
       if (newItems.isNotEmpty) {
-        await _dbService.insertNewsBatch(newItems);
-
         final notifications = newItems.map((item) => (
               title: item.title,
               body: item.date ?? '华南理工大学本科生院',
@@ -63,32 +51,24 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
       }
 
       await _loadFromDatabase();
-      // 记录本次检查时间
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('last_check_time', DateTime.now().toIso8601String());
+      await updateLastCheckTime();
     } catch (e, st) {
       await _loadFromDatabase();
       if (state is! AsyncData) {
         state = AsyncValue.error(e, st);
       }
+    } finally {
+      _isChecking = false;
     }
   }
 
   /// 后台定时检查（不显示 loading 状态）
   Future<void> scheduledCheck() async {
+    if (_isChecking) return;
+    _isChecking = true;
     try {
-      final fetchedItems = await _fetchService.fetchAll();
-      if (fetchedItems.isEmpty) return;
-
-      final fetchedIds = fetchedItems.map((e) => e.id).toList();
-      final newIds = await _dbService.getNewIds(fetchedIds);
-
-      final newItems =
-          fetchedItems.where((item) => newIds.contains(item.id)).toList();
-
+      final (newCount, newItems) = await checkForNewNotices();
       if (newItems.isNotEmpty) {
-        await _dbService.insertNewsBatch(newItems);
-
         final notifications = newItems.map((item) => (
               title: item.title,
               body: item.date ?? '华南理工大学本科生院',
@@ -98,8 +78,14 @@ class NewsNotifier extends StateNotifier<AsyncValue<List<NewsItem>>> {
         await _notifService.pushMultiple(notifications);
         await _loadFromDatabase();
       }
+      if (newCount > 0) {
+        // 有新通知才更新检查时间（无新通知也记录时间，确保打开检测准确）
+        await updateLastCheckTime();
+      }
     } catch (e) {
       print('[NewsNotifier] 后台检查失败: $e');
+    } finally {
+      _isChecking = false;
     }
   }
 
