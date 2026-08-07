@@ -24,6 +24,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     _loadLastCheckTime();
     _loadEnabledSources();
+    _autoCheckIfNeeded();
   }
 
   Future<void> _loadEnabledSources() async {
@@ -41,6 +42,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final time = await notifier.getLastCheckTime();
     if (mounted) {
       setState(() => _lastCheckTime = time);
+    }
+  }
+
+  Future<void> _autoCheckIfNeeded() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final lastCheckIso = prefs.getString('last_check_time');
+      final intervalMinutes = prefs.getInt('check_interval_minutes') ?? 60;
+
+      if (lastCheckIso != null) {
+        final lastCheck = DateTime.parse(lastCheckIso);
+        final elapsed = DateTime.now().difference(lastCheck);
+        if (elapsed.inMinutes < intervalMinutes) {
+          return; // 未超时，跳过
+        }
+      }
+      // 超过阈值或无历史记录，静默检查
+      final notifier = ref.read(newsProvider.notifier);
+      await notifier.scheduledCheck();
+      await _loadLastCheckTime();
+    } catch (e) {
+      print('[HomeScreen] 自动检测失败: $e');
     }
   }
 
